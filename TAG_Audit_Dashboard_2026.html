@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TAG Audit Score Dashboard 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --border: #e2e6ec;
+    --text: #1f2937;
+    --text-soft: #6b7280;
+    --good: #1f9d68;
+    --good-bg: #e7f7ee;
+    --bad: #d64545;
+    --bad-bg: #fdeeee;
+    --accent: #2563eb;
+    --accent-soft: #eaf0fe;
+    --ch-color: #2563eb;
+    --qa-color: #16a34a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    padding: 24px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+
+  header.page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  header.page-head h1 {
+    font-size: 22px;
+    margin: 0 0 4px 0;
+    font-weight: 700;
+  }
+  header.page-head p {
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 13px;
+  }
+  .legend-pill {
+    display: flex;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--text-soft);
+  }
+  .legend-pill span { display:flex; align-items:center; gap:6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  /* KPI row */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .kpi-card .label {
+    font-size: 12px;
+    color: var(--text-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+  }
+  .kpi-card .values {
+    display: flex;
+    gap: 18px;
+  }
+  .kpi-card .val-block .num {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .kpi-card .val-block .sub {
+    font-size: 11px;
+    color: var(--text-soft);
+    margin-top: 2px;
+  }
+  .kpi-card .val-block.ch .num { color: var(--ch-color); }
+  .kpi-card .val-block.qa .num { color: var(--qa-color); }
+  .kpi-card .delta {
+    font-size: 11px;
+    margin-top: 6px;
+    font-weight: 600;
+  }
+  .delta.up { color: var(--good); }
+  .delta.down { color: var(--bad); }
+
+  /* Section cards */
+  .section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .section h2 {
+    font-size: 15px;
+    margin: 0 0 14px 0;
+    font-weight: 700;
+  }
+  .section h2 .count {
+    font-weight: 400;
+    color: var(--text-soft);
+    font-size: 12px;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 900px) {
+    .two-col { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 7px 10px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th {
+    color: var(--text-soft);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  tr:hover td { background: #fafbfd; }
+  td.ch { color: var(--ch-color); font-weight: 600; }
+  td.qa { color: var(--qa-color); font-weight: 600; }
+  th.col-left, td.col-left { text-align: left; }
+  th.col-center, td.col-center { text-align: center; }
+
+  .chart-box { position: relative; height: 260px; }
+  .chart-box.small { height: 220px; }
+
+  /* Insights */
+  .insights {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 900px) { .insights { grid-template-columns: 1fr; } }
+  .insight-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .insight-card .icon {
+    font-size: 18px;
+    line-height: 1;
+    margin-top: 1px;
+  }
+  .insight-card .body p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .insight-card .body p strong { font-weight: 700; }
+  .insight-card.good { background: var(--good-bg); border-color: #cdeedd; }
+  .insight-card.bad { background: var(--bad-bg); border-color: #f7d9d9; }
+  .insight-card.neutral { background: var(--accent-soft); border-color: #d6e2fb; }
+
+  .footnote {
+    text-align: center;
+    color: var(--text-soft);
+    font-size: 11.5px;
+    margin-top: 6px;
+    margin-bottom: 30px;
+  }
+
+  /* Filter panel */
+  .filter-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr auto;
+    gap: 12px;
+    margin-bottom: 16px;
+    align-items: end;
+  }
+  @media (max-width: 800px) {
+    .filter-row { grid-template-columns: 1fr 1fr; }
+  }
+  .filter-field label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-soft);
+    margin-bottom: 5px;
+    font-weight: 600;
+  }
+  .filter-field select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+    appearance: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%236b7280'><path d='M5.5 7.5l4.5 5 4.5-5z'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+  }
+  .filter-field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .reset-btn {
+    padding: 9px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text-soft);
+    font-size: 13px;
+    cursor: pointer;
+    height: 38px;
+  }
+  .reset-btn:hover { background: #f3f4f6; }
+
+  .filter-summary {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    background: var(--accent-soft);
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .filter-summary b { color: var(--accent); }
+  .filter-summary .stat { display: flex; gap: 6px; align-items: baseline; }
+  .filter-summary .stat .v { font-size: 16px; font-weight: 700; }
+  .filter-summary .stat.ch .v { color: var(--ch-color); }
+  .filter-summary .stat.qa .v { color: var(--qa-color); }
+
+  .empty-state {
+    text-align: center;
+    color: var(--text-soft);
+    padding: 30px 10px;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="page-head">
+    <div>
+      <h1>The Abaca Group — Audit Score Dashboard</h1>
+      <p>Cash Handling (CH) &amp; QA audit scores · Feb–Jun 2026 · 37 stores across 7 brands</p>
+    </div>
+    <div class="legend-pill">
+      <span><span class="dot" style="background:var(--ch-color)"></span>Cash Handling</span>
+      <span><span class="dot" style="background:var(--qa-color)"></span>QA</span>
+    </div>
+  </header>
+
+  <!-- KPI ROW -->
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- MONTHLY TREND (overall) -->
+  <div class="section">
+    <h2>Score per Month <span class="count">company-wide average</span></h2>
+    <div class="chart-box"><canvas id="monthChart"></canvas></div>
+  </div>
+
+  <!-- INTERACTIVE EXPLORER -->
+  <div class="section">
+    <h2>Explore the Data <span class="count">filter by month, area manager, and brand</span></h2>
+
+    <div class="filter-row">
+      <div class="filter-field">
+        <label for="monthSelect">Month</label>
+        <select id="monthSelect">
+          <option value="ALL">All months (Feb–Jun)</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="amSelect">Area Manager</label>
+        <select id="amSelect">
+          <option value="ALL">All managers</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="brandSelect">Brand</label>
+        <select id="brandSelect">
+          <option value="ALL">All brands</option>
+        </select>
+      </div>
+      <button class="reset-btn" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="filter-summary" id="filterSummary"></div>
+
+    <div style="overflow-x:auto; margin-top:16px;">
+      <table id="filterTable"></table>
+    </div>
+  </div>
+
+  <!-- DETAIL TABLES -->
+  <div class="two-col">
+    <div class="section">
+      <h2>Brand Breakdown</h2>
+      <table id="brandTable"></table>
+    </div>
+    <div class="section">
+      <h2>Area Manager Breakdown</h2>
+      <table id="amTable"></table>
+    </div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div class="section">
+    <h2>Insights</h2>
+    <div class="insights" id="insightsBox"></div>
+  </div>
+
+  <p class="footnote">Built from raw monthly audit data (Cash Handling &amp; QA), area-manager assignments, Feb–Jun 2026. Jan 2026 excluded — no audits recorded.</p>
+
+</div>
+
+<script>
+const DATA = {"outlets": {"ABC-(CS) AYALA": {"brand": "ABC CS", "am": "JUDECILLE GIBERSON", "ch": {"Jan": null, "Feb": 84.67, "Mar": 97.81, "Apr": 90.4, "May": 100.0, "Jun": 93.43, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 95.52, "Mar": 91.04, "Apr": 98.51, "May": 89.55, "Jun": 95.52, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) BASE": {"brand": "ABC CS", "am": "MONNA BATULAN", "ch": {"Jan": null, "Feb": 85.6, "Mar": 100.0, "Apr": 100.0, "May": 100.0, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 91.55, "Mar": 95.77, "Apr": 98.59, "May": 91.55, "Jun": 97.18, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) CYBER": {"brand": "ABC CS", "am": "MONNA BATULAN", "ch": {"Jan": null, "Feb": 92.91, "Mar": 95.31, "Apr": 81.25, "May": 100.0, "Jun": 95.42, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 93.22, "Mar": 89.71, "Apr": 97.06, "May": 95.59, "Jun": 97.06, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) GALLERIA": {"brand": "ABC CS", "am": "SHANDEE MCGUIRE", "ch": {"Jan": null, "Feb": 93.57, "Mar": 97.86, "Apr": 95.71, "May": 95.71, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 79.41, "Mar": 85.29, "Apr": 94.12, "May": 89.71, "Jun": 86.76, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) RUSTANS": {"brand": "ABC CS", "am": "JUDECILLE GIBERSON", "ch": {"Jan": null, "Feb": 83.97, "Mar": 95.62, "Apr": 94.89, "May": 91.24, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 85.51, "Mar": 84.06, "Apr": 92.75, "May": 91.3, "Jun": 88.41, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) SEASIDE": {"brand": "ABC CS", "am": "SHANDEE MCGUIRE", "ch": {"Jan": null, "Feb": 75.91, "Mar": 94.89, "Apr": 94.89, "May": 88.55, "Jun": 92.7, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 96.52, "Mar": 86.57, "Apr": 85.07, "May": 92.54, "Jun": 94.03, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) SM 1": {"brand": "ABC CS", "am": "KEITH ALFECHE", "ch": {"Jan": null, "Feb": 95.38, "Mar": 100.0, "Apr": 88.55, "May": null, "Jun": null, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 91.18, "Mar": 95.59, "Apr": 95.59, "May": null, "Jun": null, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) SM 2": {"brand": "ABC CS", "am": "KEITH ALFECHE", "ch": {"Jan": null, "Feb": 83.97, "Mar": 100.0, "Apr": 87.07, "May": 100.0, "Jun": 97.66, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 92.54, "Mar": 83.58, "Apr": 98.51, "May": 95.52, "Jun": 95.52, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) TGU": {"brand": "ABC CS", "am": "KRISTEL DO\u00d1A", "ch": {"Jan": null, "Feb": 100.0, "Mar": 100.0, "Apr": 95.71, "May": 100.0, "Jun": 99.27, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 94.2, "Mar": 97.1, "Apr": 86.96, "May": 98.55, "Jun": null, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(CS) ZONE": {"brand": "ABC CS", "am": "KRISTEL DO\u00d1A", "ch": {"Jan": null, "Feb": 95.71, "Mar": 89.29, "Apr": 95.62, "May": 97.81, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 94.74, "Mar": 96.05, "Apr": 96.05, "May": 90.79, "Jun": null, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) AYALA": {"brand": "ABC FULL", "am": "JUDECILLE GIBERSON", "ch": {"Jan": null, "Feb": 97.86, "Mar": 100.0, "Apr": 100.0, "May": 100.0, "Jun": 99.27, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 88.78, "Mar": 96.94, "Apr": 96.94, "May": 84.69, "Jun": 98.55, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) BLOC": {"brand": "ABC FULL", "am": "KRISTEL DO\u00d1A", "ch": {"Jan": null, "Feb": 90.08, "Mar": 100.0, "Apr": 100.0, "May": 97.81, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 94.79, "Mar": 97.92, "Apr": 95.83, "May": 94.79, "Jun": 96.05, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) CROSS": {"brand": "ABC FULL", "am": "KRISTEL DO\u00d1A", "ch": {"Jan": null, "Feb": 90.08, "Mar": 95.42, "Apr": 100.0, "May": 97.71, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 94.85, "Mar": 91.72, "Apr": 93.81, "May": 84.21, "Jun": 86.73, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) FOURTH": {"brand": "ABC FULL", "am": "JUDECILLE GIBERSON", "ch": {"Jan": null, "Feb": 89.29, "Mar": 95.52, "Apr": 100.0, "May": 100.0, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 85.86, "Mar": 91.92, "Apr": 95.96, "May": 93.94, "Jun": 96.84, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) MAHI": {"brand": "ABC FULL", "am": "COCO ALDEA", "ch": {"Jan": null, "Feb": 93.13, "Mar": 100.0, "Apr": 100.0, "May": 100.0, "Jun": 90.08, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 96.84, "Mar": 92.63, "Apr": 93.68, "May": 98.95, "Jun": null, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) MANDANI": {"brand": "ABC FULL", "am": "COCO ALDEA", "ch": {"Jan": null, "Feb": 93.13, "Mar": 100.0, "Apr": 100.0, "May": 100.0, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 88.42, "Mar": 96.84, "Apr": 88.42, "May": 93.68, "Jun": null, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) NUSTAR": {"brand": "ABC FULL", "am": "SHANDEE MCGUIRE", "ch": {"Jan": null, "Feb": 93.08, "Mar": 97.71, "Apr": 100.0, "May": 100.0, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 92.63, "Mar": 96.84, "Apr": 96.84, "May": 92.63, "Jun": 90.72, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) PASEO": {"brand": "ABC FULL", "am": "MONNA BATULAN", "ch": {"Jan": null, "Feb": 100.0, "Mar": 93.43, "Apr": 94.89, "May": 93.43, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 98.04, "Mar": 97.06, "Apr": 89.22, "May": 95.1, "Jun": 91.92, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) SEASIDE": {"brand": "ABC FULL", "am": "SHANDEE MCGUIRE", "ch": {"Jan": null, "Feb": 91.61, "Mar": 93.43, "Apr": 100.0, "May": 100.0, "Jun": 95.62, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 91.58, "Mar": 93.68, "Apr": 96.84, "May": 96.84, "Jun": 95.79, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "ABC-(F) SM": {"brand": "ABC FULL", "am": "KEITH ALFECHE", "ch": {"Jan": null, "Feb": 100.0, "Mar": 97.71, "Apr": 100.0, "May": 100.0, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 96.84, "Mar": 95.79, "Apr": 90.53, "May": 95.79, "Jun": 96.08, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "MAYA-CROSS": {"brand": "MAYA", "am": "CRISTINE ARONG", "ch": {"Jan": null, "Feb": 95.2, "Mar": 93.13, "Apr": 100.0, "May": 93.13, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 94.79, "Mar": 95.83, "Apr": 97.92, "May": 94.79, "Jun": 89.47, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "PHT-AYALA": {"brand": "PHT", "am": "YVONNE ABELLANA", "ch": {"Jan": null, "Feb": 97.86, "Mar": 100.0, "Apr": 100.0, "May": 100.0, "Jun": 97.86, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 93.25, "Mar": 93.75, "Apr": 91.67, "May": 88.54, "Jun": 96.84, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "PHT-BLOC": {"brand": "PHT", "am": "JAYSON TAN", "ch": {"Jan": null, "Feb": 91.61, "Mar": 100.0, "Apr": 93.57, "May": 93.57, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 92.63, "Mar": 96.84, "Apr": 96.84, "May": 92.63, "Jun": 94.79, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "PHT-CROSS": {"brand": "PHT", "am": "JAYSON TAN", "ch": {"Jan": null, "Feb": 96.88, "Mar": 100.0, "Apr": 91.24, "May": 100.0, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 86.46, "Mar": 96.88, "Apr": 90.63, "May": 91.67, "Jun": 97.89, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "PHT-CYBER": {"brand": "PHT", "am": "YVONNE ABELLANA", "ch": {"Jan": null, "Feb": 90.84, "Mar": 97.17, "Apr": 100.0, "May": 95.42, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 95.74, "Mar": 93.62, "Apr": 94.68, "May": 94.68, "Jun": 92.71, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "PHT-GALLERIA": {"brand": "PHT", "am": "YVONNE ABELLANA", "ch": {"Jan": null, "Feb": 100.0, "Mar": 93.13, "Apr": 95.62, "May": 95.62, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 94.74, "Mar": 96.84, "Apr": 97.89, "May": 92.63, "Jun": 94.68, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "PHT-PASEO": {"brand": "PHT", "am": "JAYSON TAN", "ch": {"Jan": null, "Feb": 95.65, "Mar": 91.43, "Apr": 93.57, "May": 100.0, "Jun": 95.71, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 96.04, "Mar": 98.02, "Apr": 90.1, "May": 91.09, "Jun": 95.93, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "PHT-SEASIDE": {"brand": "PHT", "am": "YVONNE ABELLANA", "ch": {"Jan": null, "Feb": 95.8, "Mar": 100.0, "Apr": 89.29, "May": 100.0, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 96.91, "Mar": 91.75, "Apr": 96.91, "May": 97.94, "Jun": 93.68, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "REEF-BAKERY": {"brand": "REEF", "am": "BOB PASANA", "ch": {"Jan": null, "Feb": 100.0, "Mar": 100.0, "Apr": 97.71, "May": 95.42, "Jun": 90.63, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 94.12, "Mar": 98.04, "Apr": 93.14, "May": 97.06, "Jun": 83.51, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "REEF-GROUNDS": {"brand": "REEF", "am": "BOB PASANA", "ch": {"Jan": null, "Feb": 93.97, "Mar": 95.31, "Apr": 89.84, "May": 99.22, "Jun": 97.66, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 93.68, "Mar": 87.37, "Apr": 95.79, "May": 91.58, "Jun": 83.51, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "REEF-KITCHEN": {"brand": "REEF", "am": "BOB PASANA", "ch": {"Jan": null, "Feb": 100.0, "Mar": 94.53, "Apr": 85.94, "May": 95.31, "Jun": 95.2, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 91.75, "Mar": 92.75, "Apr": 97.94, "May": 93.81, "Jun": 86.6, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "REEF-SPIAGGIA": {"brand": "REEF", "am": "CRISTINE ARONG", "ch": {"Jan": null, "Feb": 95.31, "Mar": 95.31, "Apr": 100.0, "May": 97.66, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 92.16, "Mar": 94.12, "Apr": 97.06, "May": 90.2, "Jun": null, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "TAV-AYALA": {"brand": "TAV", "am": "CRISTINE ARONG", "ch": {"Jan": null, "Feb": 100.0, "Mar": 95.71, "Apr": 100.0, "May": 100.0, "Jun": 95.71, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 96.08, "Mar": 93.68, "Apr": 97.74, "May": 89.47, "Jun": 89.11, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "TAV-DCC": {"brand": "TAV", "am": "CRISTINE ARONG", "ch": {"Jan": null, "Feb": 100.0, "Mar": 100.0, "Apr": 99.24, "May": 97.71, "Jun": 97.71, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 88.46, "Mar": 95.92, "Apr": 90.82, "May": 91.84, "Jun": null, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "TAV-SM": {"brand": "TAV", "am": "CRISTINE ARONG", "ch": {"Jan": null, "Feb": 100.0, "Mar": 100.0, "Apr": 100.0, "May": 100.0, "Jun": 97.41, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 95.19, "Mar": 88.66, "Apr": 90.72, "May": 94.85, "Jun": 90.72, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}, "TCS-ADD": {"brand": "TCS", "am": "BOB PASANA", "ch": {"Jan": null, "Feb": 97.62, "Mar": 93.13, "Apr": 100.0, "May": 97.66, "Jun": 100.0, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}, "qa": {"Jan": null, "Feb": 84.0, "Mar": 91.75, "Apr": 92.78, "May": 92.78, "Jun": 89.47, "Jul": null, "Aug": null, "Sep": null, "Oct": null, "Nov": null, "Dec": null}}}, "brand_stats": {"ABC CS": {"ch": 94.55, "qa": 92.43, "n_stores": 10}, "ABC FULL": {"ch": 97.61, "qa": 93.78, "n_stores": 10}, "MAYA": {"ch": 96.29, "qa": 94.56, "n_stores": 1}, "PHT": {"ch": 96.91, "qa": 94.23, "n_stores": 7}, "REEF": {"ch": 95.95, "qa": 92.33, "n_stores": 4}, "TAV": {"ch": 98.9, "qa": 92.38, "n_stores": 3}, "TCS": {"ch": 97.68, "qa": 90.16, "n_stores": 1}}, "am_stats": {"BOB PASANA": {"ch": 95.96, "qa": 91.57, "n_stores": 4}, "COCO ALDEA": {"ch": 97.63, "qa": 93.68, "n_stores": 2}, "CRISTINE ARONG": {"ch": 98.13, "qa": 93.03, "n_stores": 5}, "JAYSON TAN": {"ch": 96.22, "qa": 93.9, "n_stores": 3}, "JUDECILLE GIBERSON": {"ch": 95.7, "qa": 92.13, "n_stores": 4}, "KEITH ALFECHE": {"ch": 96.18, "qa": 94.08, "n_stores": 3}, "KRISTEL DO\u00d1A": {"ch": 97.23, "qa": 93.62, "n_stores": 4}, "MONNA BATULAN": {"ch": 95.48, "qa": 94.57, "n_stores": 3}, "SHANDEE MCGUIRE": {"ch": 95.06, "qa": 91.72, "n_stores": 4}, "YVONNE ABELLANA": {"ch": 97.43, "qa": 94.47, "n_stores": 4}}, "month_stats": {"Jan": {"ch": null, "qa": null}, "Feb": {"ch": 93.91, "qa": 92.47}, "Mar": {"ch": 97.02, "qa": 93.39}, "Apr": {"ch": 95.97, "qa": 94.28}, "May": {"ch": 97.8, "qa": 92.89}, "Jun": {"ch": 98.04, "qa": 92.62}, "Jul": {"ch": null, "qa": null}, "Aug": {"ch": null, "qa": null}, "Sep": {"ch": null, "qa": null}, "Oct": {"ch": null, "qa": null}, "Nov": {"ch": null, "qa": null}, "Dec": {"ch": null, "qa": null}}, "quarter_stats": {"Q1": {"ch": 95.47, "qa": 92.93}, "Q2": {"ch": 97.26, "qa": 93.31}, "YTD": {"ch": 96.53, "qa": 93.15}}, "meta": {"total_stores": 36, "data_period": "Feb 2026 - Jun 2026", "months_with_data": ["Feb", "Mar", "Apr", "May", "Jun"]}}
+;
+
+const fmt = (n) => n === null || n === undefined || isNaN(n) ? "—" : n.toFixed(2);
+
+function avgOf(vals) {
+  const v = vals.filter(x => x !== null && x !== undefined);
+  if (!v.length) return null;
+  return v.reduce((a,b)=>a+b,0) / v.length;
+}
+function combinedScore(ch, qa) {
+  if (ch === null && qa === null) return null;
+  if (ch === null) return qa;
+  if (qa === null) return ch;
+  return (ch + qa) / 2;
+}
+
+// ---------- KPI ROW ----------
+const kpiRow = document.getElementById('kpiRow');
+const q1 = DATA.quarter_stats.Q1, q2 = DATA.quarter_stats.Q2, ytd = DATA.quarter_stats.YTD;
+const deltaCH = (q2.ch - q1.ch).toFixed(2);
+const deltaQA = (q2.qa - q1.qa).toFixed(2);
+
+function kpiCard(label, ch, qa, deltaCh, deltaQa) {
+  const deltaChHtml = deltaCh !== undefined ? `<div class="delta ${deltaCh>=0?'up':'down'}">${deltaCh>=0?'▲':'▼'} ${Math.abs(deltaCh)} vs Q1</div>` : '';
+  const deltaQaHtml = deltaQa !== undefined ? `<div class="delta ${deltaQa>=0?'up':'down'}">${deltaQa>=0?'▲':'▼'} ${Math.abs(deltaQa)} vs Q1</div>` : '';
+  return `
+  <div class="kpi-card">
+    <div class="label">${label}</div>
+    <div class="values">
+      <div class="val-block ch">
+        <div class="num">${fmt(ch)}</div>
+        <div class="sub">CH avg</div>
+        ${deltaChHtml}
+      </div>
+      <div class="val-block qa">
+        <div class="num">${fmt(qa)}</div>
+        <div class="sub">QA avg</div>
+        ${deltaQaHtml}
+      </div>
+    </div>
+  </div>`;
+}
+
+kpiRow.innerHTML =
+  kpiCard("Q1 Average (Jan–Mar)", q1.ch, q1.qa) +
+  kpiCard("Q2 Average (Apr–Jun)", q2.ch, q2.qa, parseFloat(deltaCH), parseFloat(deltaQA)) +
+  kpiCard("YTD Average", ytd.ch, ytd.qa) +
+  `<div class="kpi-card">
+    <div class="label">Stores Tracked</div>
+    <div class="values">
+      <div class="val-block">
+        <div class="num" style="color:var(--text)">${DATA.meta.total_stores}</div>
+        <div class="sub">across 7 brands</div>
+      </div>
+    </div>
+  </div>`;
+
+// ---------- MONTH CHART (overall trend, unfiltered) ----------
+const activeMonths = DATA.meta.months_with_data;
+const monthCH = activeMonths.map(m => DATA.month_stats[m].ch);
+const monthQA = activeMonths.map(m => DATA.month_stats[m].qa);
+
+new Chart(document.getElementById('monthChart'), {
+  type: 'line',
+  data: {
+    labels: activeMonths,
+    datasets: [
+      { label: 'CH', data: monthCH, borderColor: '#2563eb', backgroundColor: '#2563eb', tension: 0.35, pointRadius: 4 },
+      { label: 'QA', data: monthQA, borderColor: '#16a34a', backgroundColor: '#16a34a', tension: 0.35, pointRadius: 4 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      y: { min: 85, max: 100, grid: { color: '#eef1f5' } },
+      x: { grid: { display: false } }
+    },
+    plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } } }
+  }
+});
+
+// ---------- BRAND / AM TABLES (static) ----------
+function buildTable(elId, rows, headers, getCells) {
+  const el = document.getElementById(elId);
+  const headerHtml = headers.map(h => {
+    if (typeof h === 'string') return `<th>${h}</th>`;
+    return `<th class="${h.cls || ''}">${h.label}</th>`;
+  }).join('');
+  let html = '<thead><tr>' + headerHtml + '</tr></thead><tbody>';
+  rows.forEach(r => { html += '<tr>' + getCells(r).join('') + '</tr>'; });
+  html += '</tbody>';
+  el.innerHTML = html;
+}
+
+const brandLabels = Object.keys(DATA.brand_stats);
+const amLabels = Object.keys(DATA.am_stats);
+
+const brandRows = brandLabels.map(b => ({ name: b, ...DATA.brand_stats[b] }));
+brandRows.sort((a,b) => (combinedScore(b.ch,b.qa) ?? -1) - (combinedScore(a.ch,a.qa) ?? -1));
+buildTable('brandTable', brandRows,
+  ['Brand', {label:'Stores', cls:'col-center'}, {label:'CH', cls:'col-center'}, {label:'QA', cls:'col-center'}, {label:'Combined', cls:'col-center'}],
+  r => [
+    `<td>${r.name}</td>`,
+    `<td class="col-center">${r.n_stores}</td>`,
+    `<td class="ch col-center">${fmt(r.ch)}</td>`,
+    `<td class="qa col-center">${fmt(r.qa)}</td>`,
+    `<td class="col-center"><strong>${fmt(combinedScore(r.ch, r.qa))}</strong></td>`
+  ]);
+
+const amRows = amLabels.map(a => ({ name: a, ...DATA.am_stats[a] }));
+amRows.sort((a,b) => (combinedScore(b.ch,b.qa) ?? -1) - (combinedScore(a.ch,a.qa) ?? -1));
+buildTable('amTable', amRows,
+  ['Area Manager', {label:'Stores', cls:'col-center'}, {label:'CH', cls:'col-center'}, {label:'QA', cls:'col-center'}, {label:'Combined', cls:'col-center'}],
+  r => [
+    `<td>${r.name}</td>`,
+    `<td class="col-center">${r.n_stores}</td>`,
+    `<td class="ch col-center">${fmt(r.ch)}</td>`,
+    `<td class="qa col-center">${fmt(r.qa)}</td>`,
+    `<td class="col-center"><strong>${fmt(combinedScore(r.ch, r.qa))}</strong></td>`
+  ]);
+
+// ---------- INSIGHTS (static, overall) ----------
+const brandScored = brandRows.map(r => ({...r, combined: combinedScore(r.ch, r.qa)})).filter(r => r.combined !== null);
+const amScoredAll = amRows.filter(r => r.name !== 'Unassigned').map(r => ({...r, combined: combinedScore(r.ch, r.qa)})).filter(r => r.combined !== null);
+
+const bestBrand = brandScored.reduce((a,b) => a.combined > b.combined ? a : b);
+const worstBrand = brandScored.reduce((a,b) => a.combined < b.combined ? a : b);
+const bestAM = amScoredAll.reduce((a,b) => a.combined > b.combined ? a : b);
+const worstAM = amScoredAll.reduce((a,b) => a.combined < b.combined ? a : b);
+
+const storeRows = Object.entries(DATA.outlets).map(([name, o]) => {
+  const chAvg = avgOf(Object.values(o.ch));
+  const qaAvg = avgOf(Object.values(o.qa));
+  return { name, brand: o.brand, am: o.am, ch: chAvg, qa: qaAvg, combined: combinedScore(chAvg, qaAvg) };
+}).filter(r => r.combined !== null);
+storeRows.sort((a,b) => a.combined - b.combined);
+const lowestStore = storeRows[0];
+const highestStore = storeRows[storeRows.length - 1];
+
+const qaVsChGap = (ytd.ch - ytd.qa).toFixed(2);
+
+const insightsBox = document.getElementById('insightsBox');
+const insightCards = [
+  { type: 'good', icon: '🏆', html: `<strong>${bestBrand.name}</strong> leads all brands with a combined average of <strong>${bestBrand.combined.toFixed(2)}</strong> (CH ${fmt(bestBrand.ch)} / QA ${fmt(bestBrand.qa)}).` },
+  { type: 'bad', icon: '⚠️', html: `<strong>${worstBrand.name}</strong> trails the group at <strong>${worstBrand.combined.toFixed(2)}</strong> combined — worth a closer look, especially QA (${fmt(worstBrand.qa)}).` },
+  { type: 'good', icon: '⭐', html: `<strong>${bestAM.name}</strong> posts the strongest manager average at <strong>${bestAM.combined.toFixed(2)}</strong> across ${bestAM.n_stores} store(s).` },
+  { type: 'bad', icon: '🔻', html: `<strong>${worstAM.name}</strong> has the lowest manager average at <strong>${worstAM.combined.toFixed(2)}</strong> — review with this AM recommended.` },
+  { type: 'bad', icon: '📍', html: `<strong>${lowestStore.name}</strong> (${lowestStore.brand}) is the lowest-scoring outlet overall at <strong>${lowestStore.combined.toFixed(2)}</strong> combined.` },
+  { type: 'good', icon: '📈', html: `Company-wide scores improved from Q1 to Q2: CH ${fmt(q1.ch)} → ${fmt(q2.ch)} (+${deltaCH}), QA ${fmt(q1.qa)} → ${fmt(q2.qa)} (+${deltaQA}).` },
+  { type: 'neutral', icon: '📊', html: `CH scores run <strong>${qaVsChGap} pts higher</strong> than QA scores YTD — cash handling consistently outperforms quality/service audits.` },
+  { type: 'good', icon: '🥇', html: `<strong>${highestStore.name}</strong> (${highestStore.brand}) is the top-performing outlet at <strong>${highestStore.combined.toFixed(2)}</strong> combined.` },
+];
+
+insightsBox.innerHTML = insightCards.map(c => `
+  <div class="insight-card ${c.type}">
+    <div class="icon">${c.icon}</div>
+    <div class="body"><p>${c.html}</p></div>
+  </div>
+`).join('');
+
+// =====================================================================
+// INTERACTIVE EXPLORER
+// =====================================================================
+const monthSelect = document.getElementById('monthSelect');
+const amSelect = document.getElementById('amSelect');
+const brandSelect = document.getElementById('brandSelect');
+const resetBtn = document.getElementById('resetBtn');
+
+activeMonths.forEach(m => {
+  const opt = document.createElement('option');
+  opt.value = m; opt.textContent = m;
+  monthSelect.appendChild(opt);
+});
+amLabels.forEach(a => {
+  const opt = document.createElement('option');
+  opt.value = a; opt.textContent = a;
+  amSelect.appendChild(opt);
+});
+brandLabels.forEach(b => {
+  const opt = document.createElement('option');
+  opt.value = b; opt.textContent = b;
+  brandSelect.appendChild(opt);
+});
+
+function getFilteredOutlets() {
+  const am = amSelect.value;
+  const brand = brandSelect.value;
+  return Object.entries(DATA.outlets).filter(([name, o]) => {
+    if (am !== 'ALL' && o.am !== am) return false;
+    if (brand !== 'ALL' && o.brand !== brand) return false;
+    return true;
+  });
+}
+
+function renderFilter() {
+  const month = monthSelect.value;
+  const outlets = getFilteredOutlets();
+
+  // Build per-store rows for the selected month (or averaged across all months if ALL)
+  const rows = outlets.map(([name, o]) => {
+    let ch, qa;
+    if (month === 'ALL') {
+      ch = avgOf(activeMonths.map(m => o.ch[m]));
+      qa = avgOf(activeMonths.map(m => o.qa[m]));
+    } else {
+      ch = o.ch[month];
+      qa = o.qa[month];
+    }
+    return { name, brand: o.brand, am: o.am, ch, qa, combined: combinedScore(ch, qa) };
+  }).filter(r => r.ch !== null || r.qa !== null);
+
+  rows.sort((a,b) => (b.combined ?? -1) - (a.combined ?? -1));
+
+  // Summary stats
+  const chAvg = avgOf(rows.map(r => r.ch));
+  const qaAvg = avgOf(rows.map(r => r.qa));
+  const summary = document.getElementById('filterSummary');
+
+  if (!rows.length) {
+    summary.innerHTML = `<span style="color:var(--text-soft)">No data for this combination.</span>`;
+  } else {
+    summary.innerHTML = `
+      <div class="stat">Stores: <span class="v" style="color:var(--text)">${rows.length}</span></div>
+      <div class="stat ch">CH avg: <span class="v">${fmt(chAvg)}</span></div>
+      <div class="stat qa">QA avg: <span class="v">${fmt(qaAvg)}</span></div>
+      <div class="stat">Period: <span class="v" style="color:var(--text); font-size:13px;">${month === 'ALL' ? 'Feb–Jun avg' : month + ' 2026'}</span></div>
+    `;
+  }
+
+  const tableEl = document.getElementById('filterTable');
+
+  if (!rows.length) {
+    tableEl.innerHTML = '<tr><td class="empty-state" colspan="6">No stores match this filter combination.</td></tr>';
+    return;
+  }
+
+  // Table, sorted best to worst by combined score
+  buildTable('filterTable', rows,
+    ['Store', {label:'Brand', cls:'col-left'}, {label:'Area Manager', cls:'col-left'}, 'CH', 'QA', 'Combined'],
+    r => [
+      `<td>${r.name}</td>`,
+      `<td class="col-left">${r.brand}</td>`,
+      `<td class="col-left">${r.am}</td>`,
+      `<td class="ch">${fmt(r.ch)}</td>`,
+      `<td class="qa">${fmt(r.qa)}</td>`,
+      `<td><strong>${fmt(r.combined)}</strong></td>`
+    ]);
+}
+
+monthSelect.addEventListener('change', renderFilter);
+amSelect.addEventListener('change', renderFilter);
+brandSelect.addEventListener('change', renderFilter);
+resetBtn.addEventListener('click', () => {
+  monthSelect.value = 'ALL';
+  amSelect.value = 'ALL';
+  brandSelect.value = 'ALL';
+  renderFilter();
+});
+
+renderFilter();
+</script>
+</body>
+</html>
